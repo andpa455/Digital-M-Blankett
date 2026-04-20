@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Digital M-blankett – ren version</title>
+  <style>
+    :root { --bg:#e5e7eb; --line:#222; --muted:#555; --accent:#2563eb; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:Arial,Helvetica,sans-serif; background:var(--bg); color:#111; }
+    .topbar { position:sticky; top:0; z-index:20; display:flex; gap:10px; flex-wrap:wrap; padding:12px; background:rgba(255,255,255,.95); border-bottom:1px solid #d1d5db; backdrop-filter:blur(8px); }
+    button { border:0; border-radius:12px; padding:12px 14px; font-size:.95rem; font-weight:600; cursor:pointer; }
+    .btn-primary { background:var(--accent); color:#fff; }
+    .btn-secondary { background:#111827; color:#fff; }
+    .btn-danger { background:#fee2e2; color:#991b1b; }
+    .status { margin-left:auto; align-self:center; color:#374151; font-size:.92rem; }
+    .wrap { padding:16px; overflow:auto; }
+    .sheet { width:210mm; min-height:297mm; margin:0 auto; background:#fff; box-shadow:0 10px 30px rgba(0,0,0,.15); padding:8mm; position:relative; }
+    .left-vertical { position:absolute; left:-5mm; bottom:36mm; transform:rotate(-90deg); transform-origin:left bottom; font-size:11px; color:#333; white-space:nowrap; }
+    .form-table { width:100%; border-collapse:collapse; table-layout:fixed; font-size:12px; }
+    .form-table td,.form-table th { border:1px solid var(--line); vertical-align:top; padding:3px 4px; position:relative; }
+    .cell-title { font-size:11px; margin-bottom:2px; }
+    .sub-grid { display:grid; grid-template-columns:1fr 1fr; gap:0; border-top:1px solid var(--line); margin:3px -4px -3px; }
+    .sub-cell { padding:3px 4px; min-height:28px; }
+    .sub-cell + .sub-cell { border-left:1px solid var(--line); }
+    .h-12 { height:12mm; } .h-10 { height:10mm; } .h-8 { height:8mm; }
+    .sheet-input,.sheet-textarea,.sheet-body-textarea,.sheet-inline-input,.sheet-sign-input { width:100%; border:none; outline:none; background:transparent; font:inherit; font-size:12px; padding:2px 0 0; color:#111; }
+    .sheet-textarea { min-height:36px; resize:none; }
+    .body-lines { height:128mm; background-image:repeating-linear-gradient(to bottom, transparent, transparent 8.4mm, #777 8.4mm, #777 8.7mm); padding-top:2mm; }
+    .sheet-body-textarea { width:100%; min-height:120mm; height:120mm; border:none; outline:none; resize:none; background:transparent; padding:0 4mm; font-family:Arial,Helvetica,sans-serif; font-size:12px; line-height:8.55mm; overflow:hidden; }
+    .inline-check { display:inline-flex; align-items:center; gap:4px; }
+    .boxline { display:inline-block; min-width:14px; min-height:14px; border:1px solid #222; vertical-align:middle; margin-right:4px; text-align:center; line-height:12px; font-size:11px; }
+    .bottom-grid { display:grid; grid-template-columns:1.15fr .9fr 1fr; gap:0; border:1px solid var(--line); border-top:none; min-height:46mm; }
+    .bottom-col { border-right:1px solid var(--line); padding:4px; font-size:11px; }
+    .bottom-col:last-child { border-right:none; }
+    .row-spaced { display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:4px; }
+    .tiny { font-size:9px; } .small { font-size:10px; } .muted { color:var(--muted); }
+    .sheet-inline-input { display:inline-block; width:120px; border-bottom:1px solid #666; margin-left:4px; padding:0 2px; }
+    .sheet-inline-input.short { width:80px; }
+    .sheet-sign-input { width:80%; border-bottom:1px solid #666; text-align:center; }
+    .future-routing { margin-top:10px; padding:10px 12px; border:1px dashed #9ca3af; border-radius:10px; font-size:12px; color:#374151; }
+    .future-routing input,.future-routing select { margin-top:4px; width:100%; border:1px solid #d1d5db; border-radius:8px; padding:8px 10px; font-size:12px; }
+    .progress-overlay { position:fixed; inset:0; background:rgba(17,24,39,.58); display:none; align-items:center; justify-content:center; z-index:9999; padding:20px; }
+    .progress-card { width:min(420px,100%); background:#fff; border-radius:18px; padding:20px; box-shadow:0 20px 50px rgba(0,0,0,.25); }
+    .progress-card h3 { margin:0 0 8px; font-size:1.2rem; }
+    .progress-card p { margin:0 0 14px; color:#666; }
+    .bar { height:14px; background:#e5e7eb; border-radius:999px; overflow:hidden; }
+    .bar > div { height:100%; width:0%; background:linear-gradient(90deg,#2563eb,#3b82f6); transition:width .18s ease; }
+    .progress-meta { display:flex; justify-content:space-between; margin-top:8px; font-size:.92rem; color:#374151; }
+    @media (max-width:1100px) { .sheet { width:100%; min-width:900px; } .status { width:100%; margin-left:0; } }
+    @media print {
+      @page { size:A4 portrait; margin:0; }
+      body { background:#fff; }
+      .topbar,.progress-overlay { display:none !important; }
+      .wrap { padding:0; overflow:visible; }
+      .sheet { width:210mm; min-height:297mm; margin:0; box-shadow:none; padding:8mm; }
+      .future-routing { display:none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <button class="btn-primary" id="exportBtn">Exportera / skriv ut</button>
+    <button class="btn-secondary" id="saveBtn">Spara lokalt</button>
+    <button class="btn-secondary" id="loadBtn">Läs in sparad</button>
+    <button class="btn-danger" id="resetBtn">Nollställ</button>
+    <div class="status">Ren version: du fyller direkt i själva blanketten.</div>
+  </div>
+  <div class="wrap">
+    <section class="sheet" id="sheet">
+      <div class="left-vertical">M7102-122460 utgåva 6</div>
+      <table class="form-table" aria-label="Digital M-blankett med inbyggda fält">
+        <colgroup><col style="width:16%"><col style="width:12%"><col style="width:16%"><col style="width:16%"><col style="width:20%"><col style="width:20%"></colgroup>
+        <tr class="h-12">
+          <td colspan="2"><div class="cell-title">Avdelning (motsv)</div><input class="sheet-input" id="avdelning"></td>
+          <td><div class="cell-title">Avs sign</div><input class="sheet-input" id="avsSign"></td>
+          <td><div class="cell-title">Framme senast</div><input class="sheet-input" id="frammeSenast"></td>
+          <td><div class="cell-title">Signalskyddsgrad</div><input class="sheet-input" id="signalskyddsgrad"></td>
+          <td rowspan="3"><div class="cell-title">Ev hemligbeteckning</div><textarea class="sheet-textarea" id="hemligbeteckning"></textarea></td>
+        </tr>
+        <tr class="h-12">
+          <td colspan="4">
+            <div class="cell-title"><strong>För sambandspersonalen</strong></div>
+            <div class="sub-grid">
+              <div class="sub-cell"><div class="cell-title">Klassbeteckning</div><input class="sheet-input" id="klassbeteckning"></div>
+              <div class="sub-cell"><div class="cell-title">Löpnummer</div><input class="sheet-input" id="lopnummer"></div>
+            </div>
+          </td>
+          <td><div class="cell-title">Överföringssätt</div><input class="sheet-input" id="overforingssatt"></td>
+        </tr>
+        <tr class="h-12"><td colspan="5"><div class="cell-title">Signaladress/Till</div><input class="sheet-input" id="signaladress"></td></tr>
+        <tr class="h-10"><td colspan="3"><div class="cell-title">Tidsnummer</div><input class="sheet-input" id="tidsnummer"></td><td colspan="3"><div class="cell-title">Från (De)</div><input class="sheet-input" id="franDe"></td></tr>
+        <tr class="h-10"><td colspan="6"><div class="cell-title">Adressmening</div><input class="sheet-input" id="adressmening"></td></tr>
+        <tr class="h-10"><td colspan="4"><div class="cell-title">Tjänsteanmärkning/Klassbeteckning</div><input class="sheet-input" id="tjansteanmarkning"></td><td colspan="2"><div class="cell-title">Gruppantal</div><input class="sheet-input" id="gruppantal"></td></tr>
+        <tr class="h-10"><td colspan="2"><div class="cell-title">Mynd/Avs</div><input class="sheet-input" id="myndAvs"></td><td><div class="cell-title">Datum</div><input class="sheet-input" id="datum"></td><td colspan="2"><div class="cell-title">Beteckning</div><input class="sheet-input" id="beteckning"></td><td><div class="cell-title">Sidnr</div><input class="sheet-input" id="sidnr"></td></tr>
+        <tr><td colspan="6" style="padding:0;"><div class="body-lines"><textarea class="sheet-body-textarea" id="meddelande" placeholder="Skriv meddelandet här..."></textarea></div></td></tr>
+        <tr class="h-8"><td colspan="6" style="text-align:right; padding-right:10px;"><label class="inline-check"><input type="checkbox" id="vandX"> Vid X i rutan vänd</label></td></tr>
+      </table>
+      <div class="bottom-grid">
+        <div class="bottom-col">
+          <div class="row-spaced"><strong><label class="inline-check"><input type="checkbox" id="sandBekrafta"> Vid X i rutan sänd. Bekräfta med mottagningsbevis</label></strong></div>
+          <div><span class="muted">Klassare</span> <input class="sheet-inline-input" id="klassare"></div>
+          <div style="margin-top:6px;"><span class="muted">Sänds med</span></div>
+          <div class="tiny" style="margin-top:4px; line-height:1.8;">
+            <label class="inline-check"><input type="checkbox" id="chkTrad"> Tråd</label>&nbsp;&nbsp;
+            <label class="inline-check"><input type="checkbox" id="chkOrd"> Ord</label><br>
+            <label class="inline-check"><input type="checkbox" id="chkRa"> Ra</label>&nbsp;&nbsp;&nbsp;&nbsp;
+            <label class="inline-check"><input type="checkbox" id="chkEpost"> E-post</label><br>
+            <label class="inline-check"><input type="checkbox" id="chkPos"> Pos</label><br>
+            <label class="inline-check"><input type="checkbox" id="chkFax"> Fax/Kryfax</label>
+          </div>
+          <div style="margin-top:6px;"><input class="sheet-inline-input" id="sandsMed"></div>
+        </div>
+        <div class="bottom-col">
+          <div><span class="boxline"></span>Företrädesrätt <input class="sheet-inline-input" id="foretradesratt"></div>
+          <div><span class="boxline"></span>Krypto <input class="sheet-inline-input" id="krypto"></div>
+          <div><span class="boxline"></span>Klartext <input class="sheet-inline-input" id="klarttext"></div>
+          <div><span class="boxline"></span>Utför lösen-signalering <input class="sheet-inline-input" id="utforLosen"></div>
+          <div style="margin-top:20px; text-align:center;"><input class="sheet-sign-input" id="sign"></div>
+          <div style="text-align:center;" class="tiny">(Sign)</div>
+        </div>
+        <div class="bottom-col">
+          <div class="row-spaced"><strong>Kry/Dekry av</strong> <input class="sheet-inline-input" id="kryDkryAv"></div>
+          <div class="row-spaced"><span>Signalist</span><span>Lösen</span></div>
+          <div class="tiny" style="line-height:1.9;">
+            <label class="inline-check"><input type="checkbox" id="chkSignalistSant"> Sänt</label>
+            <label class="inline-check"><input type="checkbox" id="chkSignalistMott"> Mott</label>
+            <label class="inline-check"><input type="checkbox" id="chkRatt"> Rätt</label>
+            <label class="inline-check"><input type="checkbox" id="chkFel"> Fel</label>
+          </div>
+          <div style="margin-top:6px;" class="row-spaced"><input class="sheet-inline-input" id="signalist"><input class="sheet-inline-input" id="losen"></div>
+          <div class="tiny" style="margin-top:8px; line-height:1.9;"><label class="inline-check"><input type="checkbox" id="chkTrad2"> Tråd</label><span style="margin-left:18px;">KI</span><input class="sheet-inline-input short" id="ki"></div>
+          <div class="tiny" style="margin-top:8px; line-height:1.9;"><label class="inline-check"><input type="checkbox" id="chkRa2"> Ra</label><span style="margin-left:46px;">Sign</span><input class="sheet-inline-input short" id="sign2"></div>
+        </div>
+      </div>
+      <div class="future-routing">
+        <strong>Förberett för framtida lottning/routning</strong><br>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px;">
+          <div><label for="framtidaFunktion">Funktion</label><select id="framtidaFunktion"><option value="">Ej vald</option><option>Stab</option><option>Samband</option><option>Underrättelse</option><option>Logistik</option><option>Ledning</option></select></div>
+          <div><label for="routningKommentar">Kommentar</label><input id="routningKommentar"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div class="progress-overlay" id="progressOverlay" aria-hidden="true"><div class="progress-card"><h3>Exporterar blanketten</h3><p id="progressText">Förbereder layout…</p><div class="bar"><div id="progressBar"></div></div><div class="progress-meta"><span id="progressStep">Startar</span><span id="progressPercent">0%</span></div></div></div>
+  <script>
+    const fieldIds=['avdelning','avsSign','frammeSenast','signalskyddsgrad','hemligbeteckning','klassbeteckning','lopnummer','overforingssatt','signaladress','tidsnummer','franDe','adressmening','tjansteanmarkning','gruppantal','myndAvs','datum','beteckning','sidnr','meddelande','klassare','sandsMed','foretradesratt','krypto','klarttext','utforLosen','sign','kryDkryAv','signalist','losen','ki','sign2','framtidaFunktion','routningKommentar'];
+    const checkIds=['vandX','sandBekrafta','chkTrad','chkOrd','chkRa','chkEpost','chkPos','chkFax','chkSignalistSant','chkSignalistMott','chkRatt','chkFel','chkTrad2','chkRa2'];
+    function getState(){const data={}; fieldIds.forEach(id=>data[id]=document.getElementById(id)?.value||''); checkIds.forEach(id=>data[id]=!!document.getElementById(id)?.checked); return data;}
+    function setState(data={}){fieldIds.forEach(id=>{const el=document.getElementById(id); if(el&&data[id]!==undefined) el.value=data[id];}); checkIds.forEach(id=>{const el=document.getElementById(id); if(el&&data[id]!==undefined) el.checked=!!data[id];}); updateStatus();}
+    function updateStatus(){const raw=localStorage.getItem('digitalMBlankettRen'); document.querySelector('.status').textContent=raw?'Ren version: du fyller direkt i själva blanketten. Sparad version finns lokalt.':'Ren version: du fyller direkt i själva blanketten.';}
+    function saveLocal(){localStorage.setItem('digitalMBlankettRen', JSON.stringify(getState())); updateStatus(); alert('Blanketten är sparad lokalt i webbläsaren.');}
+    function loadLocal(){const raw=localStorage.getItem('digitalMBlankettRen'); if(!raw){alert('Ingen sparad blankett hittades.'); return;} try{setState(JSON.parse(raw));}catch{alert('Det gick inte att läsa in den sparade blanketten.');}}
+    function resetForm(){if(!confirm('Vill du nollställa alla fält i blanketten?')) return; fieldIds.forEach(id=>{const el=document.getElementById(id); if(el) el.value='';}); checkIds.forEach(id=>{const el=document.getElementById(id); if(el) el.checked=false;});}
+    function showProgress(){const overlay=document.getElementById('progressOverlay'), bar=document.getElementById('progressBar'), text=document.getElementById('progressText'), step=document.getElementById('progressStep'), percent=document.getElementById('progressPercent'); overlay.style.display='flex'; overlay.setAttribute('aria-hidden','false'); const states=[{p:18,t:'Samlar in fältvärden…',s:'Steg 1/4'},{p:42,t:'Bygger utskriftslayout…',s:'Steg 2/4'},{p:73,t:'Förbereder export…',s:'Steg 3/4'},{p:100,t:'Öppnar utskriftsdialog…',s:'Steg 4/4'}]; let i=0; const timer=setInterval(()=>{const c=states[i]; bar.style.width=c.p+'%'; text.textContent=c.t; step.textContent=c.s; percent.textContent=c.p+'%'; i++; if(i===states.length){clearInterval(timer); setTimeout(()=>{window.print(); setTimeout(()=>{overlay.style.display='none'; overlay.setAttribute('aria-hidden','true'); bar.style.width='0%'; text.textContent='Förbereder layout…'; step.textContent='Startar'; percent.textContent='0%';},600);},350);}},260);}
+    document.getElementById('exportBtn').addEventListener('click', showProgress);
+    document.getElementById('saveBtn').addEventListener('click', saveLocal);
+    document.getElementById('loadBtn').addEventListener('click', loadLocal);
+    document.getElementById('resetBtn').addEventListener('click', resetForm);
+    updateStatus();
+  </script>
+</body>
+</html>
